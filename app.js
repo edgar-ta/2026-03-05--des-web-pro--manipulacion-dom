@@ -38,10 +38,37 @@ const inpTitulo = document.querySelector("#inpTitulo");
 const inpTag = document.querySelector("#inpTag");
 const lista = document.querySelector("#lista");
 
+// tareas en memoria y sincronización con localStorage
+let tareas = [];
+
+function guardarTareas() {
+  localStorage.setItem("tareas", JSON.stringify(tareas));
+}
+
+function cargarTareas() {
+  const guardadas = localStorage.getItem("tareas");
+  if (!guardadas) return;
+  try {
+    tareas = JSON.parse(guardadas);
+  } catch (err) {
+    console.error("Error parseando tareas desde localStorage", err);
+    tareas = [];
+  }
+  tareas.forEach((t) => {
+    const item = crearItem(t);
+    if (t.destacada) item.classList.add("destacada");
+    lista.append(item);
+  });
+}
+
+// cargar inmediatamente al arrancar la página
+cargarTareas();
+
 // Crear elemento de lista (agregar nodos)
-function crearItem(titulo, tag) {
+function crearItem(tarea) {
   const li = document.createElement("li");
   li.className = "item";
+  li.dataset.id = tarea.id;
 
   li.innerHTML = `
     <div>
@@ -57,10 +84,10 @@ function crearItem(titulo, tag) {
     </div>
   `;
 
-  li.querySelector(".item__title").textContent = titulo;
-  li.querySelector(".pill").textContent = tag;
+  li.querySelector(".item__title").textContent = tarea.titulo;
+  li.querySelector(".pill").textContent = tarea.tag;
   li.querySelector(".muted").textContent =
-    `Creado: ${new Date().toLocaleString()}`;
+    `Creado: ${tarea.creado}`;
 
   return li;
 }
@@ -74,7 +101,18 @@ formAdd.addEventListener("submit", (e) => {
 
   if (!tituloVal || !tagVal) return;
 
-  const item = crearItem(tituloVal, tagVal);
+  const nueva = {
+    id: Date.now().toString(),
+    titulo: tituloVal,
+    tag: tagVal,
+    creado: new Date().toLocaleString(),
+    destacada: false,
+  };
+
+  tareas.unshift(nueva);
+  guardarTareas();
+
+  const item = crearItem(nueva);
   lista.prepend(item); // agrega al inicio
 
   formAdd.reset();
@@ -88,12 +126,22 @@ lista.addEventListener("click", (e) => {
 
   const li = e.target.closest(".item");
   const action = btn.dataset.action;
+  const id = li.dataset.id;
+  const idx = tareas.findIndex((t) => t.id === id);
 
   if (action === "delete") {
+    if (idx !== -1) {
+      tareas.splice(idx, 1);
+      guardarTareas();
+    }
     li.remove(); // eliminar nodo
   }
 
   if (action === "toggle") {
     li.classList.toggle("destacada");
+    if (idx !== -1) {
+      tareas[idx].destacada = li.classList.contains("destacada");
+      guardarTareas();
+    }
   }
 });
